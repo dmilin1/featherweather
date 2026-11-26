@@ -16,7 +16,7 @@ interface PillProps<T extends string | number> {
  */
 function Pill<T extends string | number>({ label, value, options, onChange, display }: PillProps<T>) {
   return (
-    <span className="relative inline-flex items-baseline whitespace-nowrap rounded-xl bg-cream px-2.5 pb-0.5 text-ink shadow-[0_3px_0_var(--color-shade)] focus-within:outline-3 focus-within:outline-orange">
+    <span className="relative inline-flex items-baseline whitespace-nowrap rounded-xl bg-cream px-2 py-0.5 leading-[1.15] text-ink shadow-[0_3px_0_var(--color-shade)] focus-within:outline-3 focus-within:outline-orange">
       {display}
       <svg viewBox="0 0 12 8" className="ml-1.5 h-2 w-3 self-center text-orange" aria-hidden="true">
         <path d="M1.5 1.5 L6 6 L10.5 1.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -68,7 +68,7 @@ export default function PlanSentence({ hours, start, duration, where, pace, now,
   }))
 
   return (
-    <p className="font-display text-[1.6rem] leading-[1.75] text-ink">
+    <p className="font-display text-[1.45rem] leading-[2.15] text-ink">
       Heading out{' '}
       <Pill label="When you leave" value={start} options={startOptions} onChange={onStart} display={startLabel(hours, start, now)} />{' '}
       for{' '}
