@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+# generated from /assets by scripts/generate-assets.mjs
+public/icons
+public/geese
