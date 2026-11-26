@@ -53,9 +53,10 @@ export default function AdviceView({ advice }: { advice: Advice }) {
 
   return (
     <article>
-      <div className="flex items-end gap-4">
+      {/* side by side normally; the headline drops under the goose on narrow screens */}
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <Goose mood={mood} />
-        <div className="pb-1">
+        <div className="min-w-[10.5rem] flex-1 pb-1">
           <h1 key={headline} className="animate-pop font-display text-[2rem] font-extrabold leading-[1.05] text-red-dk">
             {headline}
           </h1>

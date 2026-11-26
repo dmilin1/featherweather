@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import AdviceView from './components/AdviceView'
 import HourStrip from './components/HourStrip'
+import InstallHint from './components/InstallHint'
 import { FeatherIcon, PinIcon, RefreshIcon } from './components/Icons'
 import PlacePicker from './components/PlacePicker'
 import PlanSentence from './components/PlanSentence'
@@ -22,7 +23,7 @@ function WalkingGoose({ className = '' }: { className?: string }) {
 
 function Welcome({ onPick, onLocate }: Parameters<typeof PlacePicker>[0]) {
   return (
-    <main className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-md flex-col px-5">
+    <main className="pt-safe pb-safe px-safe-5 mx-auto flex min-h-dvh max-w-app flex-col">
       <WalkingGoose className="mt-6 h-48 w-48 self-start" />
       <h1 className="mt-6 font-display text-[2.4rem] leading-tight text-ink">Hi there!</h1>
       <p className="mt-2 text-xl leading-snug text-ink">
@@ -31,13 +32,14 @@ function Welcome({ onPick, onLocate }: Parameters<typeof PlacePicker>[0]) {
       <div className="mt-8">
         <PlacePicker onPick={onPick} onLocate={onLocate} />
       </div>
+      <InstallHint className="mt-8" />
     </main>
   )
 }
 
 function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-start px-5 py-16">
+    <div className="px-safe-5 flex flex-col items-start py-16">
       <WalkingGoose className={`h-36 w-36 ${error ? '' : 'animate-waddle'}`} />
       {error ? (
         <>
@@ -95,8 +97,8 @@ export default function App() {
   if (!place) return <Welcome onPick={setPlace} onLocate={locate} />
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md">
-      <header className="pt-safe flex items-center justify-between px-3">
+    <div className="mx-auto min-h-dvh max-w-app">
+      <header className="pt-safe px-safe-3 flex items-center justify-between">
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
@@ -120,7 +122,7 @@ export default function App() {
         <Waiting error={state.status === 'error' ? state.error : null} onRetry={retry} />
       ) : (
         <>
-          <section className="px-4 pt-3">
+          <section className="px-safe-4 pt-3">
             <PlanSentence
               hours={hours}
               start={startIdx}
@@ -141,8 +143,9 @@ export default function App() {
 
           <div className="mt-16">
             <div className="scallop" />
-            <main className="pb-safe bg-paper px-5 pt-2">
+            <main className="pb-safe px-safe-5 bg-paper pt-2">
               <AdviceView advice={advice} />
+              <InstallHint className="mt-10" />
 
               <footer className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-shade pt-4 text-sm text-ink-soft">
                 <button type="button" onClick={retry} className="flex items-center gap-1.5 rounded-lg py-1 font-bold">

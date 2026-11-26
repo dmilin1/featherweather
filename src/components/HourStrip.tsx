@@ -23,18 +23,20 @@ export default function HourStrip({ hours, start, duration, units, onPick }: Pro
 
   // Keep the start of the trip in view when it changes from the sentence picker.
   useEffect(() => {
-    const el = scroller.current?.children[start] as HTMLElement | undefined
     const box = scroller.current
-    if (!el || !box) return
-    const left = el.offsetLeft - 16
-    if (left < box.scrollLeft || el.offsetLeft + el.offsetWidth > box.scrollLeft + box.clientWidth) {
-      box.scrollTo({ left, behavior: 'smooth' })
+    const el = box?.children[start] as HTMLElement | undefined
+    if (!box || !el) return
+    const outer = box.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    if (r.left < outer.left || r.right > outer.right) {
+      // honours the strip's scroll-padding, so it lands clear of the edge/safe area
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' })
     }
   }, [start])
 
   return (
     <div>
-      <div ref={scroller} className="no-scrollbar flex snap-x overflow-x-auto px-4 pb-2" role="group" aria-label="Pick when you leave">
+      <div ref={scroller} className="no-scrollbar px-safe-4 flex snap-x overflow-x-auto pb-2" role="group" aria-label="Pick when you leave">
         {hours.map((h, i) => {
           const inTrip = i >= start && i <= end
           const midnight = new Date(h.time).getHours() === 0

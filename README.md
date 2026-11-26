@@ -9,6 +9,8 @@ Live at **https://dmilin1.github.io/featherweather/**
 - **iPhone (Safari):** open the link → Share button → *Add to Home Screen*.
 - **Android (Chrome):** open the link → ⋮ menu → *Install app* (or *Add to Home screen*).
 
+The app also nudges her itself (see [src/lib/install.ts](src/lib/install.ts)): browsers that support `beforeinstallprompt` get an **Add to home screen** button, iOS gets illustrated Share → Add to Home Screen steps (Apple offers no install API), and nothing shows once it's installed or after *Not now*. On iOS, the home-screen app has its own storage separate from Safari, so it's best to install first and set the location inside the installed app.
+
 ## How it works
 
 - **Weather:** [Open-Meteo](https://open-meteo.com/) hourly forecast (free, no key). Place names come from BigDataCloud's free reverse geocoder; city search uses Open-Meteo's geocoder.

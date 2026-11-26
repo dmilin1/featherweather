@@ -70,9 +70,9 @@ export default function Settings({ open, onClose, prefs, onPrefs, place, onPlace
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && onClose()}
       aria-label="Settings"
-      className="mx-auto mb-0 mt-auto w-full max-w-md rounded-t-[2rem] bg-paper p-0 text-ink backdrop:bg-ink/40"
+      className="mx-auto mb-0 mt-auto w-full max-w-app rounded-t-[2rem] bg-paper p-0 text-ink backdrop:bg-ink/40"
     >
-      <div className="pb-safe px-5 pt-3">
+      <div className="pb-safe px-safe-5 pt-3">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-shade" />
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl">Settings</h2>
