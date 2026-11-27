@@ -47,18 +47,24 @@ export async function locationAlreadyAllowed(): Promise<boolean> {
 
 /** Turns coordinates into a friendly neighbourhood/city name. */
 export async function placeName(lat: number, lon: number): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const params = new URLSearchParams({
       latitude: String(lat),
       longitude: String(lon),
       localityLanguage: 'en',
     })
-    const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`)
+    // A name is nice to have; never let a slow lookup hold up "Use my location".
+    const ctrl = new AbortController()
+    timer = setTimeout(() => ctrl.abort(), 6_000)
+    const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, { signal: ctrl.signal })
     if (!res.ok) throw new Error()
     const j = (await res.json()) as { city?: string; locality?: string; principalSubdivision?: string }
     return j.city || j.locality || j.principalSubdivision || 'Right here'
   } catch {
     return 'Right here'
+  } finally {
+    clearTimeout(timer)
   }
 }
 

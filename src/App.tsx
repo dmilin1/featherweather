@@ -39,7 +39,7 @@ function Welcome({ onPick, onLocate }: Parameters<typeof PlacePicker>[0]) {
 
 const SLOW_AFTER_MS = 8_000
 
-function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+function Waiting({ error, detail, onRetry }: { error: string | null; detail: string | null; onRetry: () => void }) {
   // After a few seconds of waiting, admit it and offer a way out.
   const [slow, setSlow] = useState(false)
   const [tries, setTries] = useState(0)
@@ -72,6 +72,13 @@ function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void
           <p className="mt-6 font-display text-2xl text-ink">Hmm, no luck.</p>
           <p className="mt-1 text-lg text-ink">{error}</p>
           {tryAgain}
+          {detail && (
+            <p className="mt-6 whitespace-pre-line text-sm text-ink">
+              <span className="font-bold">What went wrong:</span>
+              {'\n'}
+              {detail}
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -147,7 +154,11 @@ export default function App() {
       </header>
 
       {state.status !== 'ready' || !advice ? (
-        <Waiting error={state.status === 'error' ? state.error : null} onRetry={retry} />
+        <Waiting
+          error={state.status === 'error' ? state.error : null}
+          detail={state.status === 'error' ? state.detail : null}
+          onRetry={retry}
+        />
       ) : (
         <>
           <section className="px-safe-4 pt-3">
@@ -180,9 +191,15 @@ export default function App() {
                   <RefreshIcon size={16} className={state.refreshing ? 'animate-spin' : ''} />
                   {state.refreshing ? 'Updating…' : `Updated ${ago(state.forecast.fetchedAt, now)}`}
                 </button>
-                <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline decoration-shade underline-offset-2">
-                  Weather by Open-Meteo
-                </a>
+                {state.forecast.source === 'nws' ? (
+                  <a href="https://www.weather.gov/" target="_blank" rel="noreferrer" className="underline decoration-shade underline-offset-2">
+                    Weather by the National Weather Service
+                  </a>
+                ) : (
+                  <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline decoration-shade underline-offset-2">
+                    Weather by Open-Meteo
+                  </a>
+                )}
                 {state.error && <p className="w-full text-red-dk">{state.error} Showing the last forecast.</p>}
               </footer>
             </main>

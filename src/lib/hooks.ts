@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPosition, locationAlreadyAllowed, placeName, type Place } from './location'
 import { load, save } from './storage'
-import { WeatherTimeout, fetchForecastPatiently, next24, type Forecast } from './weather'
+import { WeatherUnavailable, fetchForecastPatiently, next24, type Forecast } from './weather'
 
 /** Ticks every minute so the hour strip rolls forward on its own. */
 export function useNow(intervalMs = 60_000): number {
@@ -28,7 +28,7 @@ const nearby = (f: Forecast, p: Place) => within(f, p, 0.25)
 export type ForecastState =
   | { status: 'loading'; forecast: null; error: null }
   | { status: 'ready'; forecast: Forecast; error: string | null; refreshing: boolean }
-  | { status: 'error'; forecast: null; error: string }
+  | { status: 'error'; forecast: null; error: string; detail: string | null }
 
 /**
  * Shows the last saved forecast instantly (works offline), then refreshes it
@@ -37,6 +37,8 @@ export type ForecastState =
 export function useForecast(place: Place | null, now: number) {
   const [forecast, setForecast] = useState<Forecast | null>(() => load<Forecast | null>('forecast', null))
   const [error, setError] = useState<string | null>(null)
+  /** What exactly went wrong, per attempt, small print for troubleshooting. */
+  const [errorDetail, setErrorDetail] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const inflight = useRef<AbortController | null>(null)
 
@@ -48,18 +50,22 @@ export function useForecast(place: Place | null, now: number) {
     setLoading(true)
     try {
       const f = await fetchForecastPatiently(place.lat, place.lon, ctrl.signal)
+      if (ctrl.signal.aborted) return // a newer refresh (or place) took over
       setForecast(f)
       save('forecast', f)
       setError(null)
+      setErrorDetail(null)
     } catch (e) {
       if (ctrl.signal.aborted) return
+      const offline = !navigator.onLine
       setError(
-        !navigator.onLine
+        offline
           ? 'You’re offline.'
-          : e instanceof WeatherTimeout
-            ? 'The weather service isn’t answering right now.'
-            : 'Couldn’t reach the weather service.',
+          : e instanceof WeatherUnavailable && e.allTimedOut
+            ? 'The weather services aren’t answering right now.'
+            : 'Couldn’t get the weather right now.',
       )
+      setErrorDetail(offline ? null : e instanceof WeatherUnavailable ? [...new Set(e.problems)].join('\n') : String(e))
       console.warn(e)
     } finally {
       if (inflight.current === ctrl) setLoading(false)
@@ -94,7 +100,7 @@ export function useForecast(place: Place | null, now: number) {
 
   let state: ForecastState
   if (usable) state = { status: 'ready', forecast: usable, error, refreshing: loading }
-  else if (error) state = { status: 'error', forecast: null, error }
+  else if (error) state = { status: 'error', forecast: null, error, detail: errorDetail }
   else state = { status: 'loading', forecast: null, error: null }
 
   return { state, retry }

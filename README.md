@@ -13,7 +13,7 @@ The app also nudges her itself (see [src/lib/install.ts](src/lib/install.ts)): b
 
 ## How it works
 
-- **Weather:** [Open-Meteo](https://open-meteo.com/) hourly forecast (free, no key). Place names come from BigDataCloud's free reverse geocoder; city search uses Open-Meteo's geocoder.
+- **Weather:** [Open-Meteo](https://open-meteo.com/) hourly forecast (free, no key). If it stalls or refuses (its free tier rate-limits by IP, which can bite phones behind shared addresses like iCloud Private Relay), the app falls back to the US [National Weather Service](https://www.weather.gov/documentation/services-web-api) ([src/lib/nws.ts](src/lib/nws.ts)); day/night comes from the sun's position and UV is estimated, since NWS doesn't publish them. When both fail, the error screen lists exactly what each service said. Place names come from BigDataCloud's free reverse geocoder; city search uses Open-Meteo's geocoder.
 - **Plan:** "Heading out *now* for *8 hours*, mostly *outside* and *on the move*." Each pill is tappable, and tapping an hour in the strip moves the start time.
 - **Advice:** fully deterministic, in [src/lib/advice.ts](src/lib/advice.ts) and [src/lib/wardrobe.ts](src/lib/wardrobe.ts).
   1. For each hour, a *felt temperature* = forecast feels-like (already includes wind chill / humidity) + sunshine boost + activity (+6°F moving, −3°F sitting outdoors) + personal setting (±5°F for "I run cold/warm").

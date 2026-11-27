@@ -1,6 +1,7 @@
 // Hourly forecast from Open-Meteo (free, no API key). Everything is fetched in
 // imperial units and converted for display only, so the advice logic has one
 // set of thresholds.
+import { fetchNws } from './nws'
 
 export interface Hour {
   /** epoch ms at the start of the hour */
@@ -25,6 +26,8 @@ export interface Forecast {
   lat: number
   lon: number
   hours: Hour[]
+  /** missing on forecasts saved before the backup service existed */
+  source?: 'open-meteo' | 'nws'
 }
 
 const HOURLY = [
@@ -59,7 +62,11 @@ export async function fetchForecast(lat: number, lon: number, signal?: AbortSign
     forecast_hours: '27',
   })
   const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal })
-  if (!res.ok) throw new Error(`Weather service said ${res.status}`)
+  if (!res.ok) {
+    // e.g. 429 "Daily API request limit exceeded" when a shared IP is busy
+    const body = (await res.json().catch(() => null)) as { reason?: string } | null
+    throw new Error(`HTTP ${res.status}${body?.reason ? `: ${body.reason}` : ''}`)
+  }
   const json = (await res.json()) as { hourly: HourlyResponse }
   const h = json.hourly
   const n = (arr: (number | null)[], i: number) => arr[i] ?? 0
@@ -81,22 +88,42 @@ export async function fetchForecast(lat: number, lon: number, signal?: AbortSign
     isDay: n(h.is_day, i) === 1,
   }))
 
-  return { fetchedAt: Date.now(), lat, lon, hours }
+  return { fetchedAt: Date.now(), lat, lon, hours, source: 'open-meteo' }
 }
 
 const ATTEMPT_TIMEOUT_MS = 10_000
-const ATTEMPTS = 3
 
-export class WeatherTimeout extends Error {}
+/** Open-Meteo first (best data); the National Weather Service as a backup. */
+const SOURCES = [
+  { name: 'Open-Meteo', fetch: fetchForecast },
+  { name: 'weather.gov', fetch: fetchNws },
+]
+const ATTEMPT_ORDER = [0, 1, 0, 1]
+
+/** Every attempt failed. `problems` says why, one line per attempt. */
+export class WeatherUnavailable extends Error {
+  constructor(
+    public problems: string[],
+    public allTimedOut: boolean,
+  ) {
+    super(problems.join(' · '))
+  }
+}
+
+const aborted = () => new DOMException('Aborted', 'AbortError')
 
 /**
- * fetchForecast, but it never hangs: each attempt gives up after 10s, and a
- * stalled or failed attempt is retried (Open-Meteo occasionally accepts a
- * connection and then never answers; a second try usually goes straight through).
+ * Never hangs and doesn't depend on one service: each attempt gives up after
+ * 10s, and attempts alternate between Open-Meteo and weather.gov. (Open-Meteo
+ * sometimes stalls, and its free tier rate-limits by IP, which bites phones
+ * behind shared addresses like iCloud Private Relay or carrier NAT.)
  */
 export async function fetchForecastPatiently(lat: number, lon: number, signal: AbortSignal): Promise<Forecast> {
-  let lastError: unknown
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+  const problems: string[] = []
+  let allTimedOut = true
+  for (const [i, which] of ATTEMPT_ORDER.entries()) {
+    if (signal.aborted) throw aborted()
+    const source = SOURCES[which]
     const ctrl = new AbortController()
     const cancel = () => ctrl.abort()
     signal.addEventListener('abort', cancel)
@@ -106,17 +133,20 @@ export async function fetchForecastPatiently(lat: number, lon: number, signal: A
       ctrl.abort()
     }, ATTEMPT_TIMEOUT_MS)
     try {
-      return await fetchForecast(lat, lon, ctrl.signal)
+      return await source.fetch(lat, lon, ctrl.signal)
     } catch (e) {
       if (signal.aborted) throw e
-      lastError = timedOut ? new WeatherTimeout('The weather service took too long to answer') : e
+      if (!timedOut) allTimedOut = false
+      const why = timedOut ? `no answer after ${ATTEMPT_TIMEOUT_MS / 1000}s` : e instanceof Error ? e.message : String(e)
+      problems.push(`${source.name}: ${why}`)
+      console.warn(`[weather] ${source.name}: ${why}`)
     } finally {
       clearTimeout(timer)
       signal.removeEventListener('abort', cancel)
     }
-    if (attempt < ATTEMPTS) await new Promise((r) => setTimeout(r, 800 * attempt))
+    if (i < ATTEMPT_ORDER.length - 1) await new Promise((r) => setTimeout(r, 600))
   }
-  throw lastError
+  throw new WeatherUnavailable(problems, allTimedOut)
 }
 
 /** The next 24 hourly slots, starting with the hour we're currently in. */
