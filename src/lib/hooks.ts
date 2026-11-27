@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPosition, locationAlreadyAllowed, placeName, type Place } from './location'
 import { load, save } from './storage'
-import { fetchForecast, type Forecast } from './weather'
+import { WeatherTimeout, fetchForecastPatiently, next24, type Forecast } from './weather'
 
 /** Ticks every minute so the hour strip rolls forward on its own. */
 export function useNow(intervalMs = 60_000): number {
@@ -19,7 +19,11 @@ export function useNow(intervalMs = 60_000): number {
 }
 
 const STALE_MS = 20 * 60_000
-const samePlace = (f: Forecast, p: Place) => Math.abs(f.lat - p.lat) < 0.01 && Math.abs(f.lon - p.lon) < 0.01
+const within = (f: Forecast, p: Place, deg: number) => Math.abs(f.lat - p.lat) < deg && Math.abs(f.lon - p.lon) < deg
+/** Same spot: no need to refetch just because of GPS wobble. */
+const samePlace = (f: Forecast, p: Place) => within(f, p, 0.01)
+/** Close enough (~25 km) that the saved forecast is still worth showing while a fresh one loads. */
+const nearby = (f: Forecast, p: Place) => within(f, p, 0.25)
 
 export type ForecastState =
   | { status: 'loading'; forecast: null; error: null }
@@ -43,21 +47,28 @@ export function useForecast(place: Place | null, now: number) {
     inflight.current = ctrl
     setLoading(true)
     try {
-      const f = await fetchForecast(place.lat, place.lon, ctrl.signal)
+      const f = await fetchForecastPatiently(place.lat, place.lon, ctrl.signal)
       setForecast(f)
       save('forecast', f)
       setError(null)
     } catch (e) {
       if (ctrl.signal.aborted) return
-      setError(navigator.onLine ? 'Couldn’t reach the weather service.' : 'You’re offline.')
+      setError(
+        !navigator.onLine
+          ? 'You’re offline.'
+          : e instanceof WeatherTimeout
+            ? 'The weather service isn’t answering right now.'
+            : 'Couldn’t reach the weather service.',
+      )
       console.warn(e)
     } finally {
       if (inflight.current === ctrl) setLoading(false)
     }
   }, [place])
 
-  const usable = forecast && place && samePlace(forecast, place) ? forecast : null
-  const stale = !usable || now - usable.fetchedAt > STALE_MS
+  // Show the saved forecast if it's for roughly here and still covers the coming hours.
+  const usable = forecast && place && nearby(forecast, place) && next24(forecast, now).length > 0 ? forecast : null
+  const stale = !forecast || !place || !samePlace(forecast, place) || now - forecast.fetchedAt > STALE_MS
 
   useEffect(() => {
     if (place && stale && !loading && !error) void refresh()

@@ -84,6 +84,41 @@ export async function fetchForecast(lat: number, lon: number, signal?: AbortSign
   return { fetchedAt: Date.now(), lat, lon, hours }
 }
 
+const ATTEMPT_TIMEOUT_MS = 10_000
+const ATTEMPTS = 3
+
+export class WeatherTimeout extends Error {}
+
+/**
+ * fetchForecast, but it never hangs: each attempt gives up after 10s, and a
+ * stalled or failed attempt is retried (Open-Meteo occasionally accepts a
+ * connection and then never answers; a second try usually goes straight through).
+ */
+export async function fetchForecastPatiently(lat: number, lon: number, signal: AbortSignal): Promise<Forecast> {
+  let lastError: unknown
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    const ctrl = new AbortController()
+    const cancel = () => ctrl.abort()
+    signal.addEventListener('abort', cancel)
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      ctrl.abort()
+    }, ATTEMPT_TIMEOUT_MS)
+    try {
+      return await fetchForecast(lat, lon, ctrl.signal)
+    } catch (e) {
+      if (signal.aborted) throw e
+      lastError = timedOut ? new WeatherTimeout('The weather service took too long to answer') : e
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+    }
+    if (attempt < ATTEMPTS) await new Promise((r) => setTimeout(r, 800 * attempt))
+  }
+  throw lastError
+}
+
 /** The next 24 hourly slots, starting with the hour we're currently in. */
 export function next24(forecast: Forecast, now = Date.now()): Hour[] {
   const startOfHour = now - (now % 3_600_000)

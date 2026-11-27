@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AdviceView from './components/AdviceView'
 import HourStrip from './components/HourStrip'
 import InstallHint from './components/InstallHint'
@@ -37,24 +37,52 @@ function Welcome({ onPick, onLocate }: Parameters<typeof PlacePicker>[0]) {
   )
 }
 
+const SLOW_AFTER_MS = 8_000
+
 function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  // After a few seconds of waiting, admit it and offer a way out.
+  const [slow, setSlow] = useState(false)
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    if (error) return
+    setSlow(false)
+    const id = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => clearTimeout(id)
+  }, [error, tries])
+
+  const retry = () => {
+    setTries((t) => t + 1)
+    onRetry()
+  }
+  const tryAgain = (
+    <button
+      type="button"
+      onClick={retry}
+      className="mt-5 rounded-2xl bg-red px-6 py-3 font-display text-xl text-cream shadow-[0_4px_0_var(--color-red-dk)] active:translate-y-1 active:shadow-none"
+    >
+      Try again
+    </button>
+  )
+
   return (
-    <div className="px-safe-5 flex flex-col items-start py-16">
+    <div className="px-safe-5 flex flex-col items-start py-16" aria-live="polite">
       <WalkingGoose className={`h-36 w-36 ${error ? '' : 'animate-waddle'}`} />
       {error ? (
         <>
           <p className="mt-6 font-display text-2xl text-ink">Hmm, no luck.</p>
           <p className="mt-1 text-lg text-ink">{error}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-5 rounded-2xl bg-red px-6 py-3 font-display text-xl text-cream shadow-[0_4px_0_var(--color-red-dk)] active:translate-y-1 active:shadow-none"
-          >
-            Try again
-          </button>
+          {tryAgain}
         </>
       ) : (
-        <p className="mt-6 font-display text-2xl text-ink">Peeking at the sky…</p>
+        <>
+          <p className="mt-6 font-display text-2xl text-ink">Peeking at the sky…</p>
+          {slow && (
+            <>
+              <p className="mt-1 text-lg text-ink">This is taking a while. The weather service seems slow right now.</p>
+              {tryAgain}
+            </>
+          )}
+        </>
       )}
     </div>
   )
